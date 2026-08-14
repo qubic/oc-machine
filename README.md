@@ -64,9 +64,25 @@ oc_interfaces/   Per-interface handlers (what to do with an authorized bundle)
   core/          BaseOcService abstract base
   mock/          Mock interface: writes the request value to a local sink (for testing)
 libs/
-  oc_common/     Shared config + the OC wire-message definitions (mirror of Qubic Core)
+  oc_common/     Shared config + HTTP client; re-exports the wire structs from the submodule
 tools/           send_test_invocation: frames a synthetic bundle for end-to-end testing
-submodules/      qubic_core submodule: shared upstream primitives (header, message types)
+submodules/      qubic_core submodule: the wire-format structs, compiled into the build
+```
+
+## Qubic Core submodule
+
+`RequestResponseHeader`, `OcMachineInvocation` and `SignerEntry` are used directly from
+`submodules/qubic_core` (pinned to a public `qubic/core` release tag) so the wire format is
+defined in exactly one place — if Core changes a struct, this repo fails to build rather than
+silently misparsing bundles. `libs/oc_common/include/oc_common/oc_wire.h` only re-exports them
+and derives the size bounds.
+
+The submodule is pinned to an exact commit, so builds stay reproducible. To move it forward
+deliberately:
+
+```bash
+git submodule update --remote submodules/qubic_core
+git add submodules/qubic_core && git commit
 ```
 
 ## Build
@@ -74,6 +90,7 @@ submodules/      qubic_core submodule: shared upstream primitives (header, messa
 Requires CMake ≥ 3.21 and a C++20 compiler.
 
 ```bash
+git submodule update --init --depth 1
 cmake -S . -B build
 cmake --build build
 # binaries land in build/bin/

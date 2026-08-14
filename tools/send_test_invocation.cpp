@@ -50,11 +50,9 @@ int main(int argc, char** argv)
 
     // Framing header.
     auto* header = reinterpret_cast<RequestResponseHeader*>(msg.data());
-    header->_size[0] = static_cast<std::uint8_t>(totalSize);
-    header->_size[1] = static_cast<std::uint8_t>(totalSize >> 8);
-    header->_size[2] = static_cast<std::uint8_t>(totalSize >> 16);
-    header->_type = OC_MACHINE_INVOCATION_TYPE;
-    header->_dejavu = 0;
+    header->checkAndSetSize(totalSize);
+    header->setType(OC_MACHINE_INVOCATION_TYPE);
+    header->setDejavu(0);
 
     // Invocation header.
     auto* inv = reinterpret_cast<OcMachineInvocation*>(msg.data() + sizeof(RequestResponseHeader));

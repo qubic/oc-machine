@@ -1,93 +1,37 @@
 // OC wire-message definitions — the format an OC machine receives from a Qubic Core node
 // over the private out-of-band channel.
 //
-// SOURCE-OF-TRUTH SPLIT:
-//   - Shared protocol primitives (RequestResponseHeader, NetworkMessageType, common_def
-//     constants, FourQ/K12 for signature verification) live UPSTREAM in the
-//     submodules/qubic_core git submodule (github.com/qubic/core). Prefer those when
-//     wiring real functionality (e.g. signature verification).
-//   - The OC-specific structs below (OcMachineInvocation, SignerEntry, the type value 192)
-//     are NOT yet merged upstream, so they are vendored here, mirroring
-//     Qubic Core's src/oc_core/core_oc_network_messages.h byte-for-byte.
-//
-// REMOVE-WHEN-UPSTREAM: once the OC mechanism is part of qubic/core, these structs exist in
-// the submodule. Delete the vendored copies below and include the submodule header instead so
-// they are defined in exactly one place (config below stays — it is OC-machine specific).
-//
-// This header is intentionally kept self-contained (cstdint only) so the scaffold builds
-// without depending on the submodule's include paths. The static_asserts guard the sizes.
+// The structs come from the qubic_core submodule so the wire format is defined in exactly one
+// place. NETWORK_MESSAGES_WITHOUT_CORE_DEPENDENCIES is an upstream escape hatch that makes
+// network_messages/ usable without the rest of the node.
 
 #pragma once
+
+#ifndef NETWORK_MESSAGES_WITHOUT_CORE_DEPENDENCIES
+#define NETWORK_MESSAGES_WITHOUT_CORE_DEPENDENCIES
+#endif
+#include "network_messages/common_def.h"
+#include "network_messages/header.h"
+#include "oc_core/core_oc_network_messages.h"
 
 #include <cstdint>
 
 namespace oc_common
 {
 
-// Network message type for an OcMachineInvocation (Qubic Core network_message_type.h).
-inline constexpr std::uint8_t OC_MACHINE_INVOCATION_TYPE = 192;
+using ::OcMachineInvocation;
+using ::RequestResponseHeader;
+using ::SignerEntry;
 
-// Protocol constants (Qubic Core network_messages/common_def.h).
-inline constexpr std::uint32_t NUMBER_OF_COMPUTORS = 676;
-inline constexpr std::uint32_t QUORUM = NUMBER_OF_COMPUTORS * 2 / 3 + 1; // 451
-inline constexpr std::uint32_t SIGNATURE_SIZE = 64;
-inline constexpr std::uint32_t MAX_OC_REQUEST_SIZE = 1024 - 16;          // mirrors MAX_INPUT_SIZE - 16 = 1008
+inline constexpr std::uint8_t OC_MACHINE_INVOCATION_TYPE = OcMachineInvocation::type();
 
-#pragma pack(push, 1)
+// QUORUM, SIGNATURE_SIZE and NUMBER_OF_COMPUTORS come from common_def.h as macros and are
+// used unqualified.
 
-// The fixed 8-byte framing header that prefixes every message on the Qubic wire
-// (Qubic Core src/network_messages/header.h). Size is a 24-bit little-endian field.
-struct RequestResponseHeader
-{
-    std::uint8_t _size[3];
-    std::uint8_t _type;
-    std::uint32_t _dejavu;
+// Vendored: upstream defines this in oc_core/oc_engine.h, which pulls in the whole node.
+inline constexpr std::uint32_t MAX_OC_REQUEST_SIZE = MAX_INPUT_SIZE - 16;
 
-    std::uint32_t size() const
-    {
-        return (std::uint32_t)_size[0] | ((std::uint32_t)_size[1] << 8) | ((std::uint32_t)_size[2] << 16);
-    }
-
-    std::uint8_t type() const
-    {
-        return _type;
-    }
-
-    std::uint32_t dejavu() const
-    {
-        return _dejavu;
-    }
-};
-
-static_assert(sizeof(RequestResponseHeader) == 8, "RequestResponseHeader must be 8 bytes.");
-
-// Single (computorIndex, signature) pair in an authorization bundle.
-struct SignerEntry
-{
-    std::uint16_t computorIndex;            // index into the issuing epoch's computor list
-    std::uint8_t signature[SIGNATURE_SIZE]; // SchnorrQ over the canonical auth message
-};
-
-static_assert(sizeof(SignerEntry) == 66, "SignerEntry must be exactly 66 bytes.");
-
-// Fixed header of an OcMachineInvocation. Followed on the wire by:
-//   std::uint8_t requestData[requestSize]
-//   SignerEntry  signers[signatureCount]   (signatureCount == QUORUM)
-struct OcMachineInvocation
-{
-    std::int64_t invocationId;       // 8 bytes
-    std::uint16_t epoch;             // 2 bytes
-    std::uint16_t interfaceIndex;    // 2 bytes
-    std::uint16_t requestSize;       // 2 bytes
-    std::uint16_t signatureCount;    // 2 bytes; MUST equal QUORUM
-};
-
-static_assert(sizeof(OcMachineInvocation) == 16, "OcMachineInvocation header must be exactly 16 bytes.");
-
-#pragma pack(pop)
-
-// Maximum bytes of an OcMachineInvocation message body (excludes the 8-byte framing header):
-//   sizeof(OcMachineInvocation) + MAX_OC_REQUEST_SIZE + QUORUM * sizeof(SignerEntry)
+// Maximum bytes of an OcMachineInvocation message body (excludes the 8-byte framing header).
 inline constexpr std::uint32_t MAX_OC_MACHINE_INVOCATION_BODY_SIZE =
     sizeof(OcMachineInvocation) + MAX_OC_REQUEST_SIZE + QUORUM * sizeof(SignerEntry);
 

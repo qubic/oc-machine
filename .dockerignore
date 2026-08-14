@@ -3,4 +3,5 @@ build_docker/
 .env
 docker/data/
 .git/
-submodules/
+# submodules/qubic_core supplies the wire-format headers; it must reach the build stage.
+submodules/*/.git
