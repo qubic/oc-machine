@@ -7,7 +7,6 @@ namespace node
 {
 
 using oc_common::OcMachineInvocation;
-using oc_common::QUORUM;
 using oc_common::RequestResponseHeader;
 using oc_common::SignerEntry;
 
